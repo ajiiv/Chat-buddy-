@@ -1,0 +1,147 @@
+:root {
+  --primary: #00b894;
+  --bg: #0f0f1a;
+  --surface: #1b1b2f;
+  --bubble-bot: #26263f;
+  --text: #f1f1f6;
+  --muted: #a0a0b8;
+  --radius: 16px;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  height: 100vh;
+  height: 100dvh; /* better on phones: ignores the browser's address bar */
+  display: grid;
+  place-items: center;
+}
+
+/* LESSON: Flexbox column. Header and composer stay put; messages grow and scroll. */
+.chat {
+  width: min(100%, 480px);
+  height: min(100%, 720px);
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.chat-header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1rem;
+  border-bottom: 1px solid #2a2a45;
+}
+.avatar { font-size: 2rem; }
+.chat-header h1 { font-size: 1.1rem; }
+.status { color: var(--primary); font-size: 0.85rem; }
+
+.messages {
+  flex: 1;            /* take all the leftover height */
+  overflow-y: auto;   /* scroll when there are many messages */
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+/* LESSON: one .msg class, two variants (.bot / .user) */
+.msg {
+  max-width: 80%;
+  padding: 0.6rem 0.9rem;
+  border-radius: var(--radius);
+  line-height: 1.4;
+  animation: pop 0.2s ease-out;
+}
+.msg.bot  { align-self: flex-start; background: var(--bubble-bot); border-bottom-left-radius: 4px; }
+.msg.user { align-self: flex-end;   background: var(--primary); color: #0f0f1a; border-bottom-right-radius: 4px; }
+.msg.typing { color: var(--muted); font-style: italic; }
+
+/* NEW: link under a bot reply, e.g. "See programs →" */
+.msg-link {
+  display: block;
+  margin-top: 0.5rem;
+  color: var(--primary);
+  font-weight: 600;
+  text-decoration: none;
+}
+.msg-link:hover { text-decoration: underline; }
+
+@keyframes pop {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* NEW: Clear button, pushed to the right of the header */
+.clear {
+  margin-left: auto; /* in a flex row, this eats the free space and pushes it right */
+  background: none;
+  border: 1px solid #2a2a45;
+  color: var(--muted);
+  padding: 0.35rem 0.8rem;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+.clear:hover { color: var(--text); border-color: var(--muted); }
+
+/* NEW: quick-reply chips. One row that scrolls sideways on small screens. */
+.quick-replies {
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem 0;
+  overflow-x: auto;
+}
+.chip {
+  flex-shrink: 0; /* don't squash chips; scroll instead */
+  background: none;
+  border: 1px solid var(--primary);
+  color: var(--primary);
+  padding: 0.35rem 0.8rem;
+  border-radius: 999px; /* fully rounded "pill" shape */
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+.chip:hover { background: var(--primary); color: #0f0f1a; }
+
+.composer {
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border-top: 1px solid #2a2a45;
+}
+.composer input {
+  flex: 1;
+  padding: 0.7rem 0.9rem;
+  border-radius: var(--radius);
+  border: 1px solid #2a2a45;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 1rem; /* 16px+ stops iPhones zooming in on focus */
+}
+.composer input:focus { outline: 2px solid var(--primary); }
+.send {
+  padding: 0 1.1rem;
+  border: none;
+  border-radius: var(--radius);
+  background: var(--primary);
+  color: #0f0f1a;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* Hidden visually, but still read by screen readers */
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+}
+
+/* Phones: fill the whole screen, no rounded corners */
+@media (max-width: 500px) {
+  .chat { width: 100%; height: 100%; border-radius: 0; }
+}

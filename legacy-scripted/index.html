@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Duniatè Culture · ChatBuddy</title>
+  <link rel="stylesheet" href="styles.css" />
+  <!-- answers.js (the bot's knowledge) must load BEFORE script.js (the engine).
+       'defer' scripts run in the order they're written. -->
+  <script src="answers.js" defer></script>
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <main class="chat">
+    <header class="chat-header">
+      <div class="avatar" aria-hidden="true">🤖</div>
+      <div>
+        <h1>Duniatè Culture</h1>
+        <p class="status">ChatBuddy · Online</p>
+      </div>
+      <!-- NEW: wipes the saved conversation -->
+      <button type="button" class="clear" id="clear-chat">Clear</button>
+    </header>
+
+    <!-- LESSON 1: messages get added here by JavaScript.
+         aria-live="polite" makes screen readers announce new messages. -->
+    <section class="messages" id="messages" aria-live="polite"></section>
+
+    <!-- NEW: quick-reply buttons get added here by JavaScript -->
+    <div class="quick-replies" id="quick-replies"></div>
+
+    <!-- LESSON 2: a form, so pressing Enter sends the message -->
+    <form class="composer" id="composer">
+      <label for="user-input" class="visually-hidden">Your message</label>
+      <input id="user-input" type="text" placeholder="Type a message…" autocomplete="off" />
+      <button type="submit" class="send">Send</button>
+    </form>
+  </main>
+</body>
+</html>

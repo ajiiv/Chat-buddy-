@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ChatBuddy</title>
+  <!-- Archivo with its width axis, so headings can be stretched wide (font-stretch: 125%) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" />
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="preload" href="art/robot.webp" as="image" />
+  <script src="robot.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <main class="chat">
+    <header class="chat-header">
+      <!-- The robot's head. robot.js fills this in and animates it. -->
+      <div class="bot-avatar" aria-hidden="true"><div id="avatar"></div></div>
+      <div class="titles">
+        <h1 id="site-name">ChatBuddy</h1>
+        <p class="status"><span class="status-dot"></span><span id="status-text">Online</span></p>
+      </div>
+      <button type="button" class="icon-btn" id="clear-chat" title="New conversation" aria-label="New conversation">↻</button>
+      <button type="button" class="icon-btn close-btn" id="close-chat" title="Close" aria-label="Close chat">✕</button>
+    </header>
+
+    <section class="messages" id="messages" aria-live="polite"></section>
+
+    <div class="quick-replies" id="quick-replies"></div>
+
+    <form class="composer" id="composer">
+      <label for="user-input" class="visually-hidden">Your message</label>
+      <input id="user-input" type="text" placeholder="Ask me anything…" autocomplete="off" maxlength="2000" />
+      <button type="submit" class="send" id="send-btn" aria-label="Send">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 20 4l-7.5 17-2.2-7.3L3 11.5Z" /></svg>
+      </button>
+    </form>
+    <p class="footnote">AI assistant · answers may be imperfect</p>
+  </main>
+</body>
+</html>
