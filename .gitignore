@@ -1,3 +1,6 @@
 node_modules/
 .env
 site-cache.json
+.env.*
+!.env.example
+site-cache*.json

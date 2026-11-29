@@ -231,6 +231,14 @@ document.getElementById("close-chat").addEventListener("click", () => {
     config = { siteName: "ChatBuddy", siteUrl: "", greeting: "Hi! How can I help?", quickReplies: [] };
   }
   document.getElementById("site-name").textContent = config.siteName;
+  // Demo mode: answers come straight from the website, not the AI. Say so honestly.
+  if (config.demo) {
+    const badge = document.createElement("span");
+    badge.className = "demo-badge";
+    badge.textContent = "Demo";
+    badge.title = "Demo mode: answers are taken straight from the website, without the AI";
+    document.getElementById("site-name").append(" ", badge);
+  }
   document.title = `${config.siteName} · ChatBuddy`;
   storageKey = `chatbuddy:${config.siteUrl}`; // separate history per website
 

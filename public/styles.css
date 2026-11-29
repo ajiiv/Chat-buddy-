@@ -69,6 +69,13 @@ body {
   text-transform: uppercase; letter-spacing: 0.02em;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
+.demo-badge {
+  display: inline-block; vertical-align: 2px; margin-left: 0.35rem;
+  padding: 0.12rem 0.4rem;
+  border: 1px solid var(--pink); border-radius: 2px;
+  color: var(--pink);
+  font-size: 0.55rem; font-weight: 700; font-stretch: 100%; letter-spacing: 0.18em;
+}
 .status {
   display: flex; align-items: center; gap: 0.45rem; margin-top: 2px;
   font-size: 0.66rem; font-weight: 600; letter-spacing: 0.2em; text-transform: uppercase;
