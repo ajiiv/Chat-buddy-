@@ -9,6 +9,7 @@ import express from "express";
 import Anthropic from "@anthropic-ai/sdk";
 import { loadOrCrawl } from "./crawler.js";
 import { buildIndex, tokenize } from "./search.js";
+import { rateLimit, bodyErrors } from "./rate-limit.js";
 
 // ---- Settings (from .env, with defaults) ----
 const PORT = Number(process.env.PORT) || 3000;
@@ -226,18 +227,45 @@ function getClient() {
   return client;
 }
 
-// ---- Tiny rate limiter: max 15 messages per minute per visitor ----
-const hits = new Map();
-function rateLimit(req, res, next) {
-  const now = Date.now();
-  const recent = (hits.get(req.ip) || []).filter((t) => now - t < 60_000);
-  if (recent.length >= 15) {
-    return res.status(429).json({ error: "You're sending messages too fast. Please wait a minute." });
-  }
-  recent.push(now);
-  hits.set(req.ip, recent);
+// =========================================================
+// PROTECTING THE AI ROUTE (every real AI reply costs money)
+// Four layers, from small to big:
+//   1. burst:  max 8 messages a minute per visitor   (stops spamming)
+//   2. daily:  max 60 messages a day per visitor     (stops one person running up the bill)
+//   3. at most 2 replies streaming at once per visitor
+//   4. budget: max AI_DAILY_BUDGET AI replies a day for EVERYONE together
+//      (stops many visitors or a bot network). Past it, ChatBuddy keeps
+//      working in demo mode (answers from the website) instead of erroring.
+// =========================================================
+const burstLimit = rateLimit({ max: 8, windowMs: 60_000, message: "You're sending messages too fast. Please wait a minute." });
+const dailyLimit = rateLimit({ max: 60, windowMs: 24 * 60 * 60_000, message: "You've reached today's message limit. Please contact the team directly, or come back tomorrow." });
+
+const MAX_PARALLEL = 2;
+const streaming = new Map(); // ip -> replies in progress
+function oneAtATime(req, res, next) {
+  const n = streaming.get(req.ip) || 0;
+  if (n >= MAX_PARALLEL) return res.status(429).json({ error: "Please wait for the current reply to finish." });
+  streaming.set(req.ip, n + 1);
+  res.on("close", () => { const left = (streaming.get(req.ip) || 1) - 1; left ? streaming.set(req.ip, left) : streaming.delete(req.ip); });
   next();
 }
+
+// Careful: `Number(x) || 300` would turn a budget of 0 into 300, because 0 counts as "falsy".
+// Only fall back to 300 when the setting is missing or isn't a number.
+const budgetSetting = Number(process.env.AI_DAILY_BUDGET);
+const AI_DAILY_BUDGET = process.env.AI_DAILY_BUDGET !== undefined && Number.isFinite(budgetSetting) && budgetSetting >= 0 ? budgetSetting : 300;
+let budgetDay = "";
+let aiCallsToday = 0;
+function takeFromBudget() {
+  const today = new Date().toISOString().slice(0, 10); // resets at midnight UTC
+  if (today !== budgetDay) { budgetDay = today; aiCallsToday = 0; }
+  if (aiCallsToday >= AI_DAILY_BUDGET) return false;
+  aiCallsToday++;
+  return true;
+}
+
+// Cap the total size of what we send to the AI (input tokens cost money too)
+const MAX_TOTAL_CHARS = 12_000;
 
 // ---- Check what the browser sent before passing it to the AI ----
 function cleanMessages(input) {
@@ -246,12 +274,17 @@ function cleanMessages(input) {
     .slice(-MAX_TURNS)
     .filter((m) => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string" && m.content.trim())
     .map((m) => ({ role: m.role, content: m.content.slice(0, MAX_MESSAGE_CHARS) }));
+  // keep only the most recent messages that fit in the size budget
+  while (messages.length > 1 && messages.reduce((n, m) => n + m.content.length, 0) > MAX_TOTAL_CHARS) messages.shift();
   while (messages.length && messages[0].role !== "user") messages.shift(); // must start with the visitor
   if (!messages.length || messages.at(-1).role !== "user") return null;    // must end with the visitor
   return messages;
 }
 
 const app = express();
+// Behind a host (Vercel, Render…) every request arrives from the host's proxy.
+// Trusting it makes req.ip the real visitor, so each visitor gets their own limits.
+if (process.env.VERCEL || process.env.TRUST_PROXY === "1") app.set("trust proxy", true);
 app.use(express.json({ limit: "100kb" }));
 app.use(express.static("public"));
 
@@ -268,7 +301,7 @@ app.get("/api/config", (req, res) => {
 
 // ---- The chat endpoint: streams the reply back word by word ----
 // Each line we send is a small JSON object: {type:"text"|"error"|"done", ...}
-app.post("/api/chat", rateLimit, async (req, res) => {
+app.post("/api/chat", burstLimit, dailyLimit, oneAtATime, async (req, res) => {
   const messages = cleanMessages(req.body?.messages);
   if (!messages) return res.status(400).json({ error: "Invalid message." });
 
@@ -278,7 +311,10 @@ app.post("/api/chat", rateLimit, async (req, res) => {
     if (!res.writableEnded && !res.destroyed) res.write(JSON.stringify(obj) + "\n");
   };
 
-  if (demoMode) {
+  // Over today's AI budget? Answer from the website instead (free) rather than failing
+  const useDemo = demoMode || !takeFromBudget();
+  if (useDemo && !demoMode) console.warn(`AI daily budget (${AI_DAILY_BUDGET}) reached: answering in demo mode until midnight UTC.`);
+  if (useDemo) {
     await new Promise((r) => setTimeout(r, 600)); // a short "thinking" pause
     await streamDemo(res, send, demoReply(messages));
     return res.end();
@@ -289,7 +325,7 @@ app.post("/api/chat", rateLimit, async (req, res) => {
   try {
     stream = getClient().beta.messages.stream({
       model: MODEL,
-      max_tokens: 4000,
+      max_tokens: 1024, // answers are 1-4 sentences; this caps the worst-case cost of one reply
       output_config: { effort: "low" }, // chat answers don't need deep thinking: faster + cheaper
       // If the main model declines a request, the API retries on a fallback model automatically
       betas: ["server-side-fallback-2026-07-01"],
@@ -347,6 +383,8 @@ app.post("/api/chat", rateLimit, async (req, res) => {
   }
   res.end();
 });
+
+app.use(bodyErrors); // broken or oversized JSON -> 400 / 413
 
 app.listen(PORT, () => {
   console.log(`\nChatBuddy for ${SITE_NAME} is running at http://localhost:${PORT}`);
